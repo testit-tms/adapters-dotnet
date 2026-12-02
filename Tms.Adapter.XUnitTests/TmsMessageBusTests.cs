@@ -104,6 +104,7 @@ public class TmsMessageBusTests : IDisposable
         Assert.IsNotNull(_testCase.TestResult!.Id);
         Assert.IsNotNull(_testCase.TestResult.ExternalId);
         Assert.AreEqual(_testCase.TestResult.ClassName, _className);
+        Assert.AreEqual($"{_className}.{_methodName}", _testCase.TestResult.ExternalKey);
         Assert.AreEqual(_testCase.TestResult.DisplayName, _methodName);
         Assert.AreEqual(_testCase.TestResult.Status, Status.Undefined);
         Assert.AreEqual(_testCase.TestResult.Stage, Stage.Running);
