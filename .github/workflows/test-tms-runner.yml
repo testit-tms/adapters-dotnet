@@ -131,11 +131,19 @@ jobs:
           VSTEST_PATH="$DOTNET_HOME/sdk/$SDK_VER/vstest.console.dll"
           test -f "$VSTEST_PATH" || { echo "::error::vstest.console.dll не найден: $VSTEST_PATH (dotnet $SDK_VER из $DOTNET_EXE)"; exit 1; }
           echo "VSTEST_CONSOLE=$VSTEST_PATH" >> $GITHUB_ENV
-      - name: Create TestRun
+
+      # --- create: empty AT library, then first full upload ---
+      - name: Clear Project AutoTests
+        env:
+          TMS_TEST_RUN_ID: skip
+        run: |
+          dotnet test --configuration Debug --no-build --filter "FullyQualifiedName~ClearProjectAutoTests" --logger:"console;verbosity=detailed" api-validator-dotnet
+
+      - name: Create TestRun (create)
         run: |
           testit testrun create --token ${{ env.TMS_PRIVATE_TOKEN }} --output ${{ env.TEMP_FILE }}
           echo "TMS_TEST_RUN_ID=$(<${{ env.TEMP_FILE }})" >> $GITHUB_ENV
-      - name: Test
+      - name: Test (create)
         run: |
           export SYNC_STORAGE_VERSION=$(grep -o 'SyncStorageVersion = "[^"]*"' Tms.Adapter.Core/SyncStorage/SyncStorageRunner.cs | cut -d'"' -f2)
           
@@ -180,16 +188,17 @@ jobs:
           
           cat service.log
 
-      - name: Validate
+      - name: Validate (create)
         run: |
-          dotnet test --configuration Debug --no-build --logger:"console;verbosity=detailed" api-validator-dotnet
+          dotnet test --configuration Debug --no-build --filter "FullyQualifiedName!~ClearProjectAutoTests" --logger:"console;verbosity=detailed" api-validator-dotnet
 
-      - name: Create TestRun
+      # --- update: subsequent uploads against existing AT library ---
+      - name: Create TestRun (update)
         run: |
           testit testrun create --token ${{ env.TMS_PRIVATE_TOKEN }} --output ${{ env.TEMP_FILE }}
           echo "TMS_TEST_RUN_ID=$(<${{ env.TEMP_FILE }})" >> $GITHUB_ENV
 
-      - name: Test ImportRealtime=true
+      - name: Test ImportRealtime=true (update)
         run: |
           export TMS_IMPORT_REALTIME=true
 
@@ -213,12 +222,12 @@ jobs:
           
           cat service2.log || true
 
-      - name: Validate ImportRealtime=true
+      - name: Validate ImportRealtime=true (update)
         run: |
-          dotnet test --configuration Debug --no-build --logger:"console;verbosity=detailed" api-validator-dotnet
+          dotnet test --configuration Debug --no-build --filter "FullyQualifiedName!~ClearProjectAutoTests" --logger:"console;verbosity=detailed" api-validator-dotnet
 
       # --- Mode 0: TmsRunner filters by filled test run ---
-      - name: Create filled TestRun Mode 0
+      - name: Create filled TestRun Mode 0 (update)
         if: matrix.supports_mode0
         run: |
           pip install ./testit-cli
@@ -233,7 +242,7 @@ jobs:
             --output "${{ env.TEMP_FILE }}"
           echo "TMS_TEST_RUN_ID=$(<${{ env.TEMP_FILE }})" >> $GITHUB_ENV
 
-      - name: Test Adapter Mode 0
+      - name: Test Adapter Mode 0 (update)
         if: matrix.supports_mode0
         env:
           TMS_ADAPTER_MODE: "0"
@@ -257,8 +266,8 @@ jobs:
           curl -v http://127.0.0.1:49152/wait-completion?testRunId=${{ env.TMS_TEST_RUN_ID }} --max-time 100 || true
           cat service.log || true
 
-      - name: Validate Mode 0
+      - name: Validate Mode 0 (update)
         if: matrix.supports_mode0
         run: |
           export TMS_EXPECTED_EXTERNAL_IDS_FILE="${GITHUB_WORKSPACE}/${{ env.SUBSET_IDS_FILE }}"
-          dotnet test --configuration Debug --no-build --logger:"console;verbosity=detailed" api-validator-dotnet
+          dotnet test --configuration Debug --no-build --filter "FullyQualifiedName!~ClearProjectAutoTests" --logger:"console;verbosity=detailed" api-validator-dotnet
