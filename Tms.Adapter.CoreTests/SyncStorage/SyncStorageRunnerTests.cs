@@ -76,6 +76,37 @@ public class SyncStorageRunnerTests
         var selected = SyncStorageReleaseResolver.SelectLatest(floor, tags);
         Assert.AreEqual("v0.4.3-tms-5.8", selected);
     }
+
+    [TestMethod]
+    public void VersionConstraint_Parse_Empty_Throws()
+    {
+        Assert.ThrowsException<ArgumentException>(() => SyncStorageVersionConstraint.Parse(""));
+        Assert.ThrowsException<ArgumentException>(() => SyncStorageVersionConstraint.Parse("   "));
+    }
+
+    [TestMethod]
+    public void VersionConstraint_Parse_Unsupported_Throws()
+    {
+        Assert.ThrowsException<ArgumentException>(() => SyncStorageVersionConstraint.Parse("not-a-version"));
+    }
+
+    [TestMethod]
+    public void VersionConstraint_Parse_WithoutVPrefix_NormalizesTag()
+    {
+        var parsed = SyncStorageVersionConstraint.Parse("0.4.2");
+        Assert.AreEqual("v0.4.2", parsed.NormalizedTag);
+        Assert.AreEqual("v0.4.2", parsed.Raw);
+    }
+
+    [TestMethod]
+    public void ReleaseResolver_SelectLatest_NoMatch_ReturnsNull()
+    {
+        var floor = SyncStorageVersionConstraint.Parse("v0.4.2");
+        var tags = new[] { "v0.3.9", "v0.5.0", "v0.4.3-tms-6.0", "garbage" };
+
+        var selected = SyncStorageReleaseResolver.SelectLatest(floor, tags);
+        Assert.IsNull(selected);
+    }
 }
 
 #pragma warning restore CA1707

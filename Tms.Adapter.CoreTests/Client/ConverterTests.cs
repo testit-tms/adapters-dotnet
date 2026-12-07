@@ -148,4 +148,79 @@ public class ConverterTests
 
         Assert.AreEqual(ApiLinkType.Related, actual.Links.First().Type);
     }
+
+    [TestMethod]
+    public void Link_EmptyTitleAndDescription_BecomeNull()
+    {
+        var link = new CoreLink("https://example.com", "", "");
+
+        Assert.IsNull(link.Title);
+        Assert.IsNull(link.Description);
+    }
+
+    [TestMethod]
+    public void Link_OmittedTitleAndDescription_StayNull()
+    {
+        var link = new CoreLink("https://example.com");
+
+        Assert.IsNull(link.Title);
+        Assert.IsNull(link.Description);
+    }
+
+    [TestMethod]
+    public void ConvertAutoTestDtoToPostModel_NullIfEmpty_LinkTitleAndDescription()
+    {
+        var classContainer = new ClassContainer();
+        var testContainer = new TestContainer
+        {
+            ExternalId = Guid.NewGuid().ToString(),
+            DisplayName = "test",
+            Links = [new CoreLink("https://example.com")]
+        };
+
+        var actual = Converter.ConvertAutoTestDtoToPostModel(testContainer, classContainer, Guid.NewGuid().ToString());
+        var link = actual.Links.First();
+
+        Assert.AreEqual("https://example.com", link.Url);
+        Assert.IsNull(link.Title);
+        Assert.IsNull(link.Description);
+    }
+
+    [TestMethod]
+    public void ConvertAutoTestDtoToPutModel_NullIfEmpty_LinkTitleAndDescription()
+    {
+        var classContainer = new ClassContainer();
+        var testContainer = new TestContainer
+        {
+            ExternalId = Guid.NewGuid().ToString(),
+            DisplayName = "test",
+            Links = [new CoreLink("https://example.com", "", "")]
+        };
+
+        var actual = Converter.ConvertAutoTestDtoToPutModel(testContainer, classContainer, Guid.NewGuid().ToString());
+        var link = actual.Links.First();
+
+        Assert.AreEqual("https://example.com", link.Url);
+        Assert.IsNull(link.Title);
+        Assert.IsNull(link.Description);
+    }
+
+    [TestMethod]
+    public void ConvertResultToModel_NullIfEmpty_ResultLinkTitleAndDescription()
+    {
+        var classContainer = new ClassContainer();
+        var testContainer = new TestContainer
+        {
+            ExternalId = Guid.NewGuid().ToString(),
+            Status = Status.Passed,
+            ResultLinks = [new CoreLink("https://example.com")]
+        };
+
+        var actual = Converter.ConvertResultToModel(testContainer, classContainer, Guid.NewGuid().ToString());
+        var link = actual.Links.First();
+
+        Assert.AreEqual("https://example.com", link.Url);
+        Assert.IsNull(link.Title);
+        Assert.IsNull(link.Description);
+    }
 }
