@@ -19,7 +19,7 @@ env:
   TMS_TRACE_HTTP: true
 
 concurrency:
-  group: e2e-${{ github.repository }}-pr-${{ github.event.pull_request.number || github.run_id }}
+  group: e2e-${{ github.workflow }}-${{ github.repository }}-pr-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: false
 
 jobs:
@@ -112,6 +112,11 @@ jobs:
           export TMS_CI_PROJECT_NAME="${PROJECT_NAME}"
           unset TMS_PROJECT_ID || true
           dotnet test --configuration Debug --no-build --filter "FullyQualifiedName~EnsureCiProjectTests" --logger:"console;verbosity=detailed" api-validator-dotnet
+
+      - name: Rebuild examples after WI rewrite
+        run: |
+          dotnet build --configuration Release --property WarningLevel=0 --no-restore \
+            dotnet-examples/${{ matrix.project_name }}
 
       - name: Clear Project AutoTests
         env:
