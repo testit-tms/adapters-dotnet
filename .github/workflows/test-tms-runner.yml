@@ -77,15 +77,7 @@ jobs:
         with:
           repository: testit-tms/api-validator-dotnet
           token: ${{ env.GITHUB_PAT }}
-          ref: feat/TMS-38946   # temporary; drop after merge to main
           path: api-validator-dotnet
-      - name: Checkout testit-cli
-        uses: actions/checkout@v5
-        with:
-          repository: testit-tms/testit-cli
-          token: ${{ env.GITHUB_PAT }}
-          ref: fix/autotests-filter-project-scope   # temporary; drop after merge/PyPI
-          path: testit-cli
       - name: Checkout dotnet-examples
         uses: actions/checkout@v5
         with:
@@ -124,7 +116,7 @@ jobs:
           dotnet build --configuration Release --property WarningLevel=0 dotnet-examples/${{ matrix.project_name }}
           dotnet build --configuration Release --property WarningLevel=0 TmsRunner
           dotnet build --configuration Debug --property WarningLevel=0 api-validator-dotnet
-          pip install ./testit-cli
+          pip install testit-cli
           DOTNET_EXE="$(command -v dotnet)"
           DOTNET_HOME="$(dirname "$DOTNET_EXE")"
           SDK_VER="$(dotnet --version)"
@@ -230,7 +222,7 @@ jobs:
       - name: Create filled TestRun Mode 0 (update)
         if: matrix.supports_mode0
         run: |
-          pip install ./testit-cli
+          pip install testit-cli
           mkdir -p tmp
           testit testrun create launch \
             --url "${{ env.TMS_URL }}" \
