@@ -10,6 +10,7 @@ using TmsRunner.Entities;
 using TmsRunner.Entities.AutoTest;
 using TmsRunner.Managers;
 using TmsRunner.Utils;
+using Tms.Adapter.Core.Utils;
 using AutoTest = TmsRunner.Entities.AutoTest.AutoTest;
 using AutoTestStep = TmsRunner.Entities.AutoTest.AutoTestStep;
 using AutoTestStepResult = TmsRunner.Entities.AutoTest.AutoTestStepResult;
