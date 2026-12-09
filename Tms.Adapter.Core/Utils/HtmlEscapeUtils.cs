@@ -1,5 +1,6 @@
 using System.Collections;
 using System.Reflection;
+using System.Runtime.CompilerServices;
 using System.Text.RegularExpressions;
 
 namespace Tms.Adapter.Core.Utils;
@@ -13,22 +14,19 @@ public static class HtmlEscapeUtils
         "AutoTestExternalId"
     };
 
-    // Regex pattern to detect HTML tags
-    private static readonly Regex HtmlTagPattern = new(@"<\S.*?(?:>|\/>)", RegexOptions.Compiled);
-    
-    // Regex patterns to escape only non-escaped characters
-    private static readonly Regex LessThanPattern = new(@"<", RegexOptions.Compiled);
-    private static readonly Regex GreaterThanPattern = new(@">", RegexOptions.Compiled);
+    // Aligned with adapters-java HtmlEscapeUtils: real HTML tags only
+    // (<tag>, </tag>, <!--...>, <!DOCTYPE...>), not comparisons like "a < b" / NUnit "<5>".
+    private static readonly Regex HtmlTagPattern = new(
+        @"<[a-zA-Z!/][^<>""']*(?:""[^""]*""[^<>""']*|'[^']*'[^<>""']*)*>",
+        RegexOptions.Compiled);
+
+    private static readonly Regex LessThanPattern = new("<", RegexOptions.Compiled);
+    private static readonly Regex GreaterThanPattern = new(">", RegexOptions.Compiled);
 
     /// <summary>
     /// Escapes HTML tags to prevent XSS attacks.
-    /// First checks if the string contains HTML tags using regex pattern.
-    /// Only performs escaping if HTML tags are detected.
-    /// Escapes all &lt; as \\&lt; and &gt; as \\&gt; only if they are not already escaped.
-    /// Uses regex with negative lookbehind to avoid double escaping.
+    /// Escapes all &lt; / &gt; only when at least one HTML tag is detected (same as Java).
     /// </summary>
-    /// <param name="text">The text to escape</param>
-    /// <returns>Escaped text or original text if escaping is disabled or no HTML tags found</returns>
     public static string? EscapeHtmlTags(string? text)
     {
         if (text == null)
@@ -36,94 +34,107 @@ public static class HtmlEscapeUtils
             return null;
         }
 
-        // First check if the string contains HTML tags
         if (!HtmlTagPattern.IsMatch(text))
         {
-            return text; // No HTML tags found, return original string
+            return text;
         }
 
-        // Use regex with negative lookbehind to escape only non-escaped characters
         var result = LessThanPattern.Replace(text, "&lt;");
-        result = GreaterThanPattern.Replace(result, "&gt;");
-
-        return result;
+        return GreaterThanPattern.Replace(result, "&gt;");
     }
-    
 
     /// <summary>
-    /// Escapes HTML tags in all String properties of an object using reflection
-    /// Also processes List properties: if List of objects - calls EscapeHtmlInObjectList,
-    /// Can be disabled by setting NO_ESCAPE_HTML environment variable to "true"
-    /// if List of Strings - escapes each string
+    /// Escapes HTML tags in all string properties of an object using reflection.
+    /// Disabled when NO_ESCAPE_HTML=true.
     /// </summary>
-    /// <param name="obj">The object to process</param>
-    /// <returns>The processed object with escaped strings</returns>
     public static T? EscapeHtmlInObject<T>(T? obj)
+    {
+        return EscapeHtmlInObject(obj, new HashSet<object>(ReferenceEqualityComparer.Instance));
+    }
+
+    /// <summary>
+    /// Escapes HTML tags in all string properties of objects in a list.
+    /// Also handles <see cref="List{String}"/>.
+    /// Disabled when NO_ESCAPE_HTML=true.
+    /// </summary>
+    public static List<T>? EscapeHtmlInObjectList<T>(List<T>? list)
+    {
+        return EscapeHtmlInObjectList(list, new HashSet<object>(ReferenceEqualityComparer.Instance));
+    }
+
+    private static T? EscapeHtmlInObject<T>(T? obj, HashSet<object> visited)
     {
         if (obj == null)
         {
             return default;
         }
 
-        // Check if escaping is disabled via environment variable
         var noEscapeHtml = Environment.GetEnvironmentVariable(NoEscapeHtmlEnvVar);
         if ("true".Equals(noEscapeHtml, StringComparison.OrdinalIgnoreCase))
         {
             return obj;
         }
 
+        if (obj is string)
+        {
+            return obj;
+        }
+
+        var type = obj.GetType();
+        if (!IsSimpleType(type) && !visited.Add(obj))
+        {
+            return obj;
+        }
+
         try
         {
-            var type = obj.GetType();
-
-            // Process only properties (modern C# models use properties, not fields)
-            ProcessProperties(obj, type);
+            ProcessProperties(obj, type, visited);
         }
         catch (Exception)
         {
             // Silently ignore reflection errors
         }
+        finally
+        {
+            if (!IsSimpleType(type))
+            {
+                visited.Remove(obj);
+            }
+        }
 
         return obj;
     }
 
-    /// <summary>
-    /// Escapes HTML tags in all String properties of objects in a list using reflection
-    /// Can be disabled by setting NO_ESCAPE_HTML environment variable to "true"
-    /// </summary>
-    /// <param name="list">The list of objects to process</param>
-    /// <returns>The processed list with escaped strings in all objects</returns>
-    public static List<T>? EscapeHtmlInObjectList<T>(List<T>? list)
+    private static List<T>? EscapeHtmlInObjectList<T>(List<T>? list, HashSet<object> visited)
     {
         if (list == null)
         {
             return null;
         }
 
-        // Check if escaping is disabled via environment variable
         var noEscapeHtml = Environment.GetEnvironmentVariable(NoEscapeHtmlEnvVar);
         if ("true".Equals(noEscapeHtml, StringComparison.OrdinalIgnoreCase))
         {
             return list;
         }
 
-        foreach (var obj in list)
+        if (list.Count == 0)
         {
-            EscapeHtmlInObject(obj);
+            return list;
         }
 
+        ProcessList(list, visited);
         return list;
     }
 
-    private static void ProcessProperties(object obj, Type type)
+    private static void ProcessProperties(object obj, Type type, HashSet<object> visited)
     {
         var properties = type.GetProperties(BindingFlags.Public | BindingFlags.Instance);
-        
+
         foreach (var property in properties)
         {
             try
             {
-                // Only process writable properties
                 if (!property.CanRead || !property.CanWrite)
                     continue;
 
@@ -131,20 +142,18 @@ public static class HtmlEscapeUtils
                     continue;
 
                 var value = property.GetValue(obj);
-                
+
                 if (value is string stringValue)
                 {
-                    // Escape String properties
                     property.SetValue(obj, EscapeHtmlTags(stringValue));
                 }
                 else if (value is IList list && list.Count > 0)
                 {
-                    ProcessList(list);
+                    ProcessList(list, visited);
                 }
                 else if (value != null && !IsSimpleType(value.GetType()))
                 {
-                    // Process nested objects (but not simple types like int, DateTime, etc.)
-                    EscapeHtmlInObject(value);
+                    EscapeHtmlInObject(value, visited);
                 }
             }
             catch (Exception)
@@ -154,17 +163,16 @@ public static class HtmlEscapeUtils
         }
     }
 
-    private static void ProcessList(IList list)
+    private static void ProcessList(IList list, HashSet<object> visited)
     {
         if (list.Count == 0)
             return;
 
         var firstElement = list[0];
-        
+
         if (firstElement is string)
         {
-            // List of Strings - escape each string
-            for (int i = 0; i < list.Count; i++)
+            for (var i = 0; i < list.Count; i++)
             {
                 if (list[i] is string stringElement)
                 {
@@ -174,19 +182,13 @@ public static class HtmlEscapeUtils
         }
         else if (firstElement != null)
         {
-            // List of objects - process each object
             foreach (var item in list)
             {
-                EscapeHtmlInObject(item);
+                EscapeHtmlInObject(item, visited);
             }
         }
     }
 
-    /// <summary>
-    /// Checks if a type is a simple type that doesn't need HTML escaping
-    /// </summary>
-    /// <param name="type">Type to check</param>
-    /// <returns>True if it's a simple type</returns>
     private static bool IsSimpleType(Type type)
     {
         return type.IsPrimitive ||
@@ -198,20 +200,15 @@ public static class HtmlEscapeUtils
                type == typeof(TimeSpan) ||
                type == typeof(Guid) ||
                type == typeof(Uri) ||
-               // Nullable wrappers
-               type == typeof(bool?) ||
-               type == typeof(byte?) ||
-               type == typeof(char?) ||
-               type == typeof(short?) ||
-               type == typeof(int?) ||
-               type == typeof(long?) ||
-               type == typeof(float?) ||
-               type == typeof(double?) ||
-               type == typeof(decimal?) ||
-               type == typeof(DateTime?) ||
-               type == typeof(DateTimeOffset?) ||
-               type == typeof(TimeSpan?) ||
-               type == typeof(Guid?) ||
-               (type.IsGenericType && type.GetGenericTypeDefinition() == typeof(Nullable<>));
+               type.IsGenericType && type.GetGenericTypeDefinition() == typeof(Nullable<>);
     }
-} 
+
+    private sealed class ReferenceEqualityComparer : IEqualityComparer<object>
+    {
+        public static readonly ReferenceEqualityComparer Instance = new();
+
+        public new bool Equals(object? x, object? y) => ReferenceEquals(x, y);
+
+        public int GetHashCode(object obj) => RuntimeHelpers.GetHashCode(obj);
+    }
+}
