@@ -13,9 +13,15 @@ env:
   TMS_CERT_VALIDATION: false
   TMS_OVERWRITE_EXPECTED: false
   TMS_PRIVATE_TOKEN: ${{ secrets.TESTIT_PRIVATE_TOKEN }}
+  TMS_TOKEN: ${{ secrets.TESTIT_PRIVATE_TOKEN }}
   TMS_URL: ${{ secrets.TESTIT_URL }}
   TMS_IMPORT_REALTIME: false
   TMS_TRACE_HTTP: true
+
+concurrency:
+  group: e2e-${{ github.repository }}-pr-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: false
+
 jobs:
   check-label:
     runs-on: ubuntu-latest
@@ -42,24 +48,21 @@ jobs:
       matrix:
         include:
           - dotnet_version: 10.0.x
-            configuration_id: SPECFLOW_CONFIGURATION_ID
             package_name: SpecFlowPlugin
-            project_id: SPECFLOW_PROJECT_ID
             project_name: SpecFlowTests
             filter_framework: specflow
             supports_mode0: true
+            wi_rewrite_files: dotnet-examples/SpecFlowTests/SpecFlowTests/Features/annotations-tests.feature
           - dotnet_version: 10.0.x
-            configuration_id: XUNIT_CONFIGURATION_ID
             package_name: XUnit
-            project_id: XUNIT_PROJECT_ID
             project_name: XUnitTests
             filter_framework: xunit
             supports_mode0: true
+            wi_rewrite_files: dotnet-examples/XUnitTests/XUnitTests/Tests/AttributesTests.cs
     env:
       ADAPTER_PACKAGE: Tms.Adapter.${{ matrix.package_name }}/Tms.Adapter.${{ matrix.package_name }}.csproj
-      TMS_CONFIGURATION_ID: ${{ secrets[matrix.configuration_id] }}
-      TMS_PROJECT_ID: ${{ secrets[matrix.project_id] }}
       TMS_TEST_RUN_NAME: ${{ matrix.project_name }} TestRun
+      TMS_EXPECTED_DIR: ${{ matrix.project_name }}
       TEST_ROOT: dotnet-examples/${{ matrix.project_name }}/${{ matrix.project_name }}
       SUBSET_IDS_FILE: api-validator-dotnet/ci/mode0/${{ matrix.project_name }}/external-ids.txt
     steps:
@@ -69,6 +72,7 @@ jobs:
         uses: actions/checkout@v5
         with:
           repository: testit-tms/api-validator-dotnet
+          ref: feat/TMS-38946
           token: ${{ env.GITHUB_PAT }}
           path: api-validator-dotnet
       - name: Checkout dotnet-examples
@@ -91,9 +95,24 @@ jobs:
           dotnet add ${{ env.TEST_ROOT }}/${{ matrix.project_name }}.csproj reference ${{ env.ADAPTER_PACKAGE }}
           dotnet build --configuration Release --property WarningLevel=0 dotnet-examples/${{ matrix.project_name }}
           dotnet build --configuration Debug --property WarningLevel=0 api-validator-dotnet
-          pip install testit-cli
-
+          pip3 install testit-cli
       # --- create: empty AT library, then first full upload ---
+      - name: Ensure CI project and rewrite WI ids
+        env:
+          TMS_TEST_RUN_ID: skip
+          TMS_WI_REWRITE_FILES: ${{ matrix.wi_rewrite_files }}
+        run: |
+          REPO_SLUG="${GITHUB_REPOSITORY##*/}"
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            PROJECT_NAME="ci-${REPO_SLUG}-${{ matrix.project_name }}-run-${{ github.run_id }}"
+            echo "CI_DELETE_PROJECT_NAME=${PROJECT_NAME}" >> "$GITHUB_ENV"
+          else
+            PROJECT_NAME="ci-${REPO_SLUG}-${{ matrix.project_name }}-pr-${{ github.event.pull_request.number }}"
+          fi
+          export TMS_CI_PROJECT_NAME="${PROJECT_NAME}"
+          unset TMS_PROJECT_ID || true
+          dotnet test --configuration Debug --no-build --filter "FullyQualifiedName~EnsureCiProjectTests" --logger:"console;verbosity=detailed" api-validator-dotnet
+
       - name: Clear Project AutoTests
         env:
           TMS_TEST_RUN_ID: skip
@@ -157,7 +176,7 @@ jobs:
 
       - name: Validate (create)
         run: |
-          dotnet test --configuration Debug --no-build --filter "FullyQualifiedName!~ClearProjectAutoTests" --logger:"console;verbosity=detailed" api-validator-dotnet
+          dotnet test --configuration Debug --no-build --filter "FullyQualifiedName!~ClearProjectAutoTests&FullyQualifiedName!~EnsureCi&FullyQualifiedName!~CleanupCi&FullyQualifiedName!~DeleteCi" --logger:"console;verbosity=detailed" api-validator-dotnet
 
       # --- update: subsequent uploads against existing AT library ---
       - name: Create TestRun (update)
@@ -197,7 +216,7 @@ jobs:
 
       - name: Validate ImportRealtime=true (update)
         run: |
-          dotnet test --configuration Debug --no-build --filter "FullyQualifiedName!~ClearProjectAutoTests" --logger:"console;verbosity=detailed" api-validator-dotnet
+          dotnet test --configuration Debug --no-build --filter "FullyQualifiedName!~ClearProjectAutoTests&FullyQualifiedName!~EnsureCi&FullyQualifiedName!~CleanupCi&FullyQualifiedName!~DeleteCi" --logger:"console;verbosity=detailed" api-validator-dotnet
 
 
 
@@ -240,13 +259,13 @@ jobs:
       - name: Validate Again (update)
         run: |
           # Validate the Mode 2 test run created above (not an older completed run via skip).
-          dotnet test --configuration Debug --no-build --filter "FullyQualifiedName!~ClearProjectAutoTests" --logger:"console;verbosity=detailed" api-validator-dotnet
+          dotnet test --configuration Debug --no-build --filter "FullyQualifiedName!~ClearProjectAutoTests&FullyQualifiedName!~EnsureCi&FullyQualifiedName!~CleanupCi&FullyQualifiedName!~DeleteCi" --logger:"console;verbosity=detailed" api-validator-dotnet
 
       # --- Mode 0: full suite, adapter filters by filled test run ---
       - name: Create filled TestRun Mode 0 (update)
         if: matrix.supports_mode0
         run: |
-          pip install testit-cli
+          
           mkdir -p tmp
           testit testrun create launch \
             --url "${{ env.TMS_URL }}" \
@@ -274,7 +293,7 @@ jobs:
           sleep 1
           curl -v http://127.0.0.1:49152/health || true
 
-          # Full suite — adapter keeps only tests present in the filled run
+          # Full suite вЂ” adapter keeps only tests present in the filled run
           dotnet test --configuration Release --collect:"XPlat Code Coverage" --no-build dotnet-examples/${{ matrix.project_name }} || true
 
           sleep 1
@@ -285,12 +304,12 @@ jobs:
         if: matrix.supports_mode0
         run: |
           export TMS_EXPECTED_EXTERNAL_IDS_FILE="${GITHUB_WORKSPACE}/${{ env.SUBSET_IDS_FILE }}"
-          dotnet test --configuration Debug --no-build --filter "FullyQualifiedName!~ClearProjectAutoTests" --logger:"console;verbosity=detailed" api-validator-dotnet
+          dotnet test --configuration Debug --no-build --filter "FullyQualifiedName!~ClearProjectAutoTests&FullyQualifiedName!~EnsureCi&FullyQualifiedName!~CleanupCi&FullyQualifiedName!~DeleteCi" --logger:"console;verbosity=detailed" api-validator-dotnet
 
       # --- autotests_filter + mode 1: framework runs only subset ---
       - name: Create filled TestRun Filter (update)
         run: |
-          pip install testit-cli
+          
           mkdir -p tmp
           testit testrun create launch \
             --url "${{ env.TMS_URL }}" \
@@ -337,4 +356,13 @@ jobs:
       - name: Validate Filter (update)
         run: |
           export TMS_EXPECTED_EXTERNAL_IDS_FILE="${GITHUB_WORKSPACE}/${{ env.SUBSET_IDS_FILE }}"
-          dotnet test --configuration Debug --no-build --filter "FullyQualifiedName!~ClearProjectAutoTests" --logger:"console;verbosity=detailed" api-validator-dotnet
+          dotnet test --configuration Debug --no-build --filter "FullyQualifiedName!~ClearProjectAutoTests&FullyQualifiedName!~EnsureCi&FullyQualifiedName!~CleanupCi&FullyQualifiedName!~DeleteCi" --logger:"console;verbosity=detailed" api-validator-dotnet
+
+      - name: Delete workflow_dispatch CI project
+        if: always() && github.event_name == 'workflow_dispatch' && env.CI_DELETE_PROJECT_NAME != ''
+        env:
+          TMS_TEST_RUN_ID: skip
+          TMS_PROJECT_ID: skip
+          TMS_CI_PROJECT_NAME: ${{ env.CI_DELETE_PROJECT_NAME }}
+        run: |
+          dotnet test --configuration Debug --no-build --filter "FullyQualifiedName~DeleteCiProjectByNameTests" --logger:"console;verbosity=detailed" api-validator-dotnet
