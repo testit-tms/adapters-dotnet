@@ -1,5 +1,7 @@
+using Microsoft.VisualStudio.TestPlatform.ObjectModel;
 using Tms.Adapter.Models;
 using TmsRunner.Utils;
+using TmsRunnerTests.Fixtures;
 
 namespace TmsRunnerTests.Utils;
 
@@ -160,5 +162,35 @@ public class LogParserTests
         Assert.AreEqual(1, messages.Count);
         Assert.AreEqual(MessageType.TmsStepMessage, messages[0].Type);
         Assert.AreEqual("adapter message", messages[0].Value);
+    }
+
+    [TestMethod]
+    public void GetAutoTest_WorkItemId_SetsSingularId()
+    {
+        var autoTest = LogParser.GetAutoTest(
+            CreateTestResult(nameof(WorkItemIdFixtures.WithSingularWorkItemId)),
+            null);
+
+        Assert.AreEqual(1, autoTest.WorkItemIds.Count);
+        Assert.AreEqual("12345", autoTest.WorkItemIds[0]);
+    }
+
+    [TestMethod]
+    public void GetAutoTest_WorkItemId_NotOverwrittenByDeprecatedWorkItemIds()
+    {
+        var autoTest = LogParser.GetAutoTest(
+            CreateTestResult(nameof(WorkItemIdFixtures.WithSingularAndDeprecatedPlural)),
+            null);
+
+        Assert.AreEqual(1, autoTest.WorkItemIds.Count);
+        Assert.AreEqual("12345", autoTest.WorkItemIds[0]);
+    }
+
+    private static Microsoft.VisualStudio.TestPlatform.ObjectModel.TestResult CreateTestResult(string methodName)
+    {
+        var assemblyPath = typeof(WorkItemIdFixtures).Assembly.Location;
+        var fullyQualifiedName = $"{typeof(WorkItemIdFixtures).FullName}.{methodName}";
+        var testCase = new TestCase(fullyQualifiedName, new Uri("executor://mstest"), assemblyPath);
+        return new Microsoft.VisualStudio.TestPlatform.ObjectModel.TestResult(testCase);
     }
 }
