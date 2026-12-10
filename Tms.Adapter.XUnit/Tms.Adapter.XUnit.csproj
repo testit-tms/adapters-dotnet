@@ -1,7 +1,7 @@
-ï»¿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <Version>3.2.5</Version>
+    <Version>3.2.6</Version>
     <TargetFramework>netstandard2.1</TargetFramework>
     <Nullable>enable</Nullable>
     <IsPackable>true</IsPackable>
@@ -51,7 +51,7 @@
 
 
   <PropertyGroup>
-    <!-- ÐžÑ‚ÐºÐ»ÑŽÑ‡Ð¸Ñ‚ÑŒ Ð¿Ñ€ÐµÐ´ÑƒÐ¿Ñ€ÐµÐ¶Ð´ÐµÐ½Ð¸Ñ Ð¾ Ð´ÐµÐ»ÐµÐ³Ð°Ñ‚Ð°Ñ… LoggerMessage -->
+    <!-- Îòêëþ÷èòü ïðåäóïðåæäåíèÿ î äåëåãàòàõ LoggerMessage -->
     <NoWarn>$(NoWarn);CA1848</NoWarn>
   </PropertyGroup>
 
