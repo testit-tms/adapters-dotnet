@@ -1,3 +1,4 @@
+using Tms.Adapter.Core.Models;
 using Tms.Adapter.Core.Storage;
 
 namespace Tms.Adapter.CoreTests.Storage;
@@ -79,5 +80,40 @@ public class ResultStorageTests
 
         // Assert
         Assert.AreEqual(ObjectValue, actual);
+    }
+
+    [TestMethod]
+    public void StartStep_NestedStop_ClearStepContext_AndAddStep()
+    {
+        var storage = new ResultStorage();
+        const string rootId = "root-step";
+        const string nestedId = "nested-step";
+        const string addedId = "added-step";
+
+        var root = new TestContainer { Id = rootId, DisplayName = "root" };
+        var added = new StepResult { DisplayName = "added" };
+
+        storage.Put(rootId, root);
+        storage.StartStep(rootId);
+
+        Assert.AreEqual(rootId, storage.GetCurrentStep());
+        Assert.AreEqual(rootId, storage.GetRootStep());
+
+        storage.StartStep(nestedId);
+        Assert.AreEqual(nestedId, storage.GetCurrentStep());
+        Assert.AreEqual(rootId, storage.GetRootStep());
+
+        storage.StopStep();
+        Assert.AreEqual(rootId, storage.GetCurrentStep());
+        Assert.AreEqual(rootId, storage.GetRootStep());
+
+        storage.AddStep(rootId, addedId, added);
+        Assert.AreSame(added, storage.Get<StepResult>(addedId));
+        Assert.AreEqual(1, root.Steps.Count);
+        Assert.AreSame(added, root.Steps[0]);
+
+        storage.ClearStepContext();
+        Assert.IsNull(storage.GetCurrentStep());
+        Assert.IsNull(storage.GetRootStep());
     }
 }

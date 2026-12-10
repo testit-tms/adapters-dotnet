@@ -118,6 +118,43 @@ namespace Tms.Adapter.SpecFlowPluginTests
         }
 
         [TestMethod]
+        public void StartTestCase_WithSingularWorkItemId()
+        {
+            var workItemId = new Random().Next().ToString(CultureInfo.InvariantCulture);
+            var tags = new[] { $"WorkItemId={workItemId}" };
+
+            var contextManager = CollectionHelper.GetContextManager(_specFlowConfiguration, _testTracer, tags);
+            _bindingInvoker.InvokeBindingHelper(StatusBinding.FirstBeforeFeature, _testTracer, contextManager);
+            var classContainer = TmsHelper.StartTestContainer(contextManager.FeatureContext, contextManager.ScenarioContext);
+
+            var result = TmsHelper.StartTestCase(classContainer.Id, contextManager.FeatureContext, contextManager.ScenarioContext);
+
+            Assert.AreEqual(1, result.WorkItemIds.Count);
+            Assert.AreEqual(workItemId, result.WorkItemIds[0]);
+        }
+
+        [TestMethod]
+        public void StartTestCase_WorkItemId_NotOverwrittenByDeprecatedWorkItemIds()
+        {
+            var singularId = new Random().Next().ToString(CultureInfo.InvariantCulture);
+            var pluralIds = $"{new Random().Next()},{new Random().Next()}";
+            var tags = new[]
+            {
+                $"WorkItemId={singularId}",
+                $"WorkItemIds={pluralIds}"
+            };
+
+            var contextManager = CollectionHelper.GetContextManager(_specFlowConfiguration, _testTracer, tags);
+            _bindingInvoker.InvokeBindingHelper(StatusBinding.FirstBeforeFeature, _testTracer, contextManager);
+            var classContainer = TmsHelper.StartTestContainer(contextManager.FeatureContext, contextManager.ScenarioContext);
+
+            var result = TmsHelper.StartTestCase(classContainer.Id, contextManager.FeatureContext, contextManager.ScenarioContext);
+
+            Assert.AreEqual(1, result.WorkItemIds.Count);
+            Assert.AreEqual(singularId, result.WorkItemIds[0]);
+        }
+
+        [TestMethod]
         public void GetCurrentTestCase()
         {
             // Arrange
