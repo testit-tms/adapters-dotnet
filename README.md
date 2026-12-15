@@ -4,21 +4,21 @@ The repository contains adapters for .NET test frameworks that integrate automat
 
 ## Compatibility
 
-| Test IT | MSTest          | NUnit           | XUnit           | SpecFlow        |
-|---------|-----------------|-----------------|-----------------|-----------------|
-| 4.0     | 1.0             | 1.0             | 1.0             | 1.0             |
-| 4.5     | 1.1             | 1.1             | 1.1             | 1.1             |
-| 4.6     | 1.4             | 1.4             | 1.4             | 1.4             |
-| 5.0     | 1.6             | 1.6             | 1.6             | 1.6             |
-| 5.2     | 1.7             | 1.7             | 1.7             | 1.7             |
-| 5.3     | 1.9.2-TMS-5.3   | 1.9.2-TMS-5.3   | 1.9.2-TMS-5.3   | 1.9.2-TMS-5.3   |
-| 5.4     | 1.9.6-TMS-5.4   | 1.9.6-TMS-5.4   | 1.9.6-TMS-5.4   | 1.9.6-TMS-5.4   |
-| 5.5     | 1.10.1-TMS-5.5  | 1.10.1-TMS-5.5  | 1.10.1-TMS-5.5  | 1.10.1-TMS-5.5  |
-| 5.6     | 1.12.0-TMS-5.6  | 1.12.0-TMS-5.6  | 1.12.0-TMS-5.6  | 1.12.0-TMS-5.6  |
-| 5.7     | 2.0.0-TMS-5.7   | 2.0.0-TMS-5.7   | 2.0.0-TMS-5.7   | 2.0.0-TMS-5.7   |
-| 5.8     | 2.2.0-TMS-5.8   | 2.2.0-TMS-5.8   | 2.2.0-TMS-5.8   | 2.2.0-TMS-5.8   |
-| 6.0     | 3.1.0-TMS-6.0   | 3.1.0-TMS-6.0   | 3.1.0-TMS-6.0   | 3.1.0-TMS-6.0   |
-| Cloud   | 2.0.0 +         | 2.0.0 +         | 2.0.0 +         | 2.0.0 +         |
+| Test IT | MSTest          | NUnit           | XUnit           | SpecFlow        | Appium          |
+|---------|-----------------|-----------------|-----------------|-----------------|-----------------|
+| 4.0     | 1.0             | 1.0             | 1.0             | 1.0             | -               |
+| 4.5     | 1.1             | 1.1             | 1.1             | 1.1             | -               |
+| 4.6     | 1.4             | 1.4             | 1.4             | 1.4             | -               |
+| 5.0     | 1.6             | 1.6             | 1.6             | 1.6             | -               |
+| 5.2     | 1.7             | 1.7             | 1.7             | 1.7             | -               |
+| 5.3     | 1.9.2-TMS-5.3   | 1.9.2-TMS-5.3   | 1.9.2-TMS-5.3   | 1.9.2-TMS-5.3   | -               |
+| 5.4     | 1.9.6-TMS-5.4   | 1.9.6-TMS-5.4   | 1.9.6-TMS-5.4   | 1.9.6-TMS-5.4   | -               |
+| 5.5     | 1.10.1-TMS-5.5  | 1.10.1-TMS-5.5  | 1.10.1-TMS-5.5  | 1.10.1-TMS-5.5  | -               |
+| 5.6     | 1.12.0-TMS-5.6  | 1.12.0-TMS-5.6  | 1.12.0-TMS-5.6  | 1.12.0-TMS-5.6  | -               |
+| 5.7     | 2.0.0-TMS-5.7   | 2.0.0-TMS-5.7   | 2.0.0-TMS-5.7   | 2.0.0-TMS-5.7   | -               |
+| 5.8     | 2.2.0-TMS-5.8   | 2.2.0-TMS-5.8   | 2.2.0-TMS-5.8   | 2.2.0-TMS-5.8   | -               |
+| 6.0     | 3.1.0-TMS-6.0   | 3.1.0-TMS-6.0   | 3.1.0-TMS-6.0   | 3.1.0-TMS-6.0   | 3.2.6           |
+| Cloud   | 2.0.0 +         | 2.0.0 +         | 2.0.0 +         | 2.0.0 +         | 3.2.6 +         |
 
 1. For current versions, see the releases tab. 
 2. Starting with 5.2, we have added a TMS postscript, which means that the utility is compatible with a specific enterprise version. 
@@ -113,6 +113,7 @@ This repository contains several components:
    - [MsTest/NUnit](https://github.com/testit-tms/adapters-dotnet/tree/main/Tms.Adapter) - Adapter for MSTest and NUnit frameworks
    - [XUnit](https://github.com/testit-tms/adapters-dotnet/tree/main/Tms.Adapter.XUnit) - Adapter for XUnit framework
    - [SpecFlow](https://github.com/testit-tms/adapters-dotnet/tree/main/Tms.Adapter.SpecFlowPlugin) - Plugin for SpecFlow framework
+   - [Appium](https://github.com/testit-tms/adapters-dotnet/tree/main/Tms.Adapter.Appium) - Companion for Appium / WebDriver sessions
 
 3. **TmsRunner** - A standalone test runner for MSTest/NUnit tests that can send results directly to Test IT
 
@@ -120,6 +121,7 @@ This repository contains several components:
 
 - [importRealtime](./docs/importRealtime.md) — buffered vs real-time result publish
 - [Autotest layer](./docs/autotest-layer.md) — test pyramid layer from `[Layer]` / `@Layer=`
+- [Appium companion contract](./docs/appium-companion-contract.md) — UI companion vs framework adapter
 
 
 <a href='https://coveralls.io/github/testit-tms/adapters-dotnet?branch=main'>

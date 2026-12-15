@@ -59,10 +59,19 @@ jobs:
             filter_framework: xunit
             supports_mode0: true
             wi_rewrite_files: dotnet-examples/XUnitTests/XUnitTests/Tests/AttributesTests.cs
+          - dotnet_version: 10.0.x
+            package_name: XUnit
+            companion_package: Appium
+            project_name: AppiumXUnitTests
+            expected_dir: appium-xunit
+            filter_framework: xunit
+            supports_mode0: true
+            needs_appium: true
+            wi_rewrite_files: ""
     env:
       ADAPTER_PACKAGE: Tms.Adapter.${{ matrix.package_name }}/Tms.Adapter.${{ matrix.package_name }}.csproj
       TMS_TEST_RUN_NAME: ${{ matrix.project_name }} TestRun
-      TMS_EXPECTED_DIR: ${{ matrix.project_name }}
+      TMS_EXPECTED_DIR: ${{ matrix.expected_dir || matrix.project_name }}
       TEST_ROOT: dotnet-examples/${{ matrix.project_name }}/${{ matrix.project_name }}
       SUBSET_IDS_FILE: api-validator-dotnet/ci/mode0/${{ matrix.project_name }}/external-ids.txt
     steps:
@@ -74,11 +83,13 @@ jobs:
           repository: testit-tms/api-validator-dotnet
           token: ${{ env.GITHUB_PAT }}
           path: api-validator-dotnet
+          ref: feat/TMS-42677
       - name: Checkout dotnet-examples
         uses: actions/checkout@v5
         with:
           repository: testit-tms/dotnet-examples
           path: dotnet-examples
+          ref: feat/TMS-42677
       - name: Setup dotnet
         uses: actions/setup-dotnet@v5
         with:
@@ -87,11 +98,38 @@ jobs:
         uses: actions/setup-python@v6
         with:
           python-version: ${{ env.PYTHON_VERSION }}
+      - name: Setup Node
+        if: matrix.needs_appium == true
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Setup Appium Server
+        if: matrix.needs_appium == true
+        run: |
+          npm i -g appium
+          appium driver install chromium
+          nohup appium --address 127.0.0.1 --port 4723 > appium.log 2>&1 &
+          for i in $(seq 1 30); do
+            if curl -sf http://127.0.0.1:4723/status >/dev/null; then
+              echo "Appium is ready"
+              break
+            fi
+            sleep 1
+          done
+          curl -sf http://127.0.0.1:4723/status || (cat appium.log; exit 1)
+          echo "APPIUM_URL=http://127.0.0.1:4723" >> $GITHUB_ENV
+          echo "APPIUM_CHROME_ARGS=--headless=new --no-sandbox --disable-dev-shm-usage --disable-gpu --remote-allow-origins=*" >> $GITHUB_ENV
       - name: Setup environment
         run: |
           dotnet remove ${{ env.TEST_ROOT }}/${{ matrix.project_name }}.csproj package TestIT.Adapter.${{ matrix.package_name }} || true
+          if [ -n "${{ matrix.companion_package }}" ]; then
+            dotnet remove ${{ env.TEST_ROOT }}/${{ matrix.project_name }}.csproj package TestIT.Adapter.${{ matrix.companion_package }} || true
+          fi
           dotnet add ${{ env.TEST_ROOT }}/${{ matrix.project_name }}.csproj reference Tms.Adapter.Core/Tms.Adapter.Core.csproj
           dotnet add ${{ env.TEST_ROOT }}/${{ matrix.project_name }}.csproj reference ${{ env.ADAPTER_PACKAGE }}
+          if [ -n "${{ matrix.companion_package }}" ]; then
+            dotnet add ${{ env.TEST_ROOT }}/${{ matrix.project_name }}.csproj reference Tms.Adapter.${{ matrix.companion_package }}/Tms.Adapter.${{ matrix.companion_package }}.csproj
+          fi
           dotnet build --configuration Release --property WarningLevel=0 dotnet-examples/${{ matrix.project_name }}
           dotnet build --configuration Debug --property WarningLevel=0 api-validator-dotnet
           pip3 install testit-cli
