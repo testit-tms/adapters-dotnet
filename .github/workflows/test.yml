@@ -102,11 +102,11 @@ jobs:
         if: matrix.needs_appium == true
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
       - name: Setup Appium Server
         if: matrix.needs_appium == true
         run: |
-          npm i -g appium@3
+          npm i -g appium
           appium driver install chromium
           nohup appium --address 127.0.0.1 --port 4723 > appium.log 2>&1 &
           for i in $(seq 1 30); do
