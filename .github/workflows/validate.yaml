@@ -16,7 +16,8 @@ jobs:
           ./Tms.Adapter,
           ./TmsRunner,
           ./Tms.Adapter.Core,
-          ./Tms.Adapter.XUnit
+          ./Tms.Adapter.XUnit,
+          ./Tms.Adapter.Appium
         ]
     steps:
       - name: Checkout
@@ -42,6 +43,7 @@ jobs:
           Tms.Adapter.CoreTests,
           Tms.Adapter.XUnitTests,
           Tms.Adapter.SpecFlowPluginTests,
+          Tms.Adapter.AppiumTests,
         ]
     steps:
       - name: Checkout
