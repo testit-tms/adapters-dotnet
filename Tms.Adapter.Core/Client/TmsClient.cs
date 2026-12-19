@@ -111,38 +111,20 @@ public sealed class TmsClient : ITmsClient, IDisposable
 
         HtmlEscapeUtils.EscapeHtmlInObjectList(putLinks);
 
+        // Cloud generator marks Operation.value as required; object initializers call the ctor with value=null.
         var operations = new List<Operation>
         {
-            new()
-            {
-                Path = nameof(AutoTestUpdateApiModel.Links),
-                Value = putLinks,
-                Op = "Add"
-            },
-            new()
-            {
-                Path = nameof(AutoTestUpdateApiModel.ExternalKey),
-                Value = HtmlEscapeUtils.EscapeHtmlTags(externalKey)!,
-                Op = "Replace"
-            },
-            new()
-            {
-                Path = nameof(AutoTestUpdateApiModel.ResetLayer),
-                Value = false,
-                Op = "Replace"
-            }
+            new(putLinks, nameof(AutoTestUpdateApiModel.Links), "Add"),
+            new(HtmlEscapeUtils.EscapeHtmlTags(externalKey) ?? string.Empty,
+                nameof(AutoTestUpdateApiModel.ExternalKey), "Replace"),
+            new(false, nameof(AutoTestUpdateApiModel.ResetLayer), "Replace")
         };
 
         var apiLayer = LayerMapper.ToApiModel(layer);
         if (apiLayer != null)
         {
             HtmlEscapeUtils.EscapeHtmlInObject(apiLayer);
-            operations.Add(new Operation
-            {
-                Path = nameof(AutoTestUpdateApiModel.Layer),
-                Value = apiLayer,
-                Op = "Replace"
-            });
+            operations.Add(new Operation(apiLayer, nameof(AutoTestUpdateApiModel.Layer), "Replace"));
         }
 
         await _autoTests.AdaptersAutoTestsIdPatchAsync(autotest.Id, operations).ConfigureAwait(false);

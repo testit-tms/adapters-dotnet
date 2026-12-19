@@ -1,6 +1,7 @@
 ﻿using Microsoft.Extensions.Logging;
 using Moq;
 using TestIT.AdaptersApi.Client;
+using TestIT.AdaptersApi.Model;
 using Tms.Adapter.Core.Client;
 using Tms.Adapter.Core.Configurator;
 using Tms.Adapter.Core.Models;
@@ -81,6 +82,15 @@ public class ClientTests
         await Assert
             .ThrowsExceptionAsync<ApiException>(
                 async () => await client.UpdateAutotest(id, links, "").ConfigureAwait(false)).ConfigureAwait(false);
+    }
+
+    [TestMethod]
+    public void PatchOperationRequiresValueInConstructor()
+    {
+        Assert.ThrowsException<ArgumentNullException>(() => new Operation());
+        var operation = new Operation(false, nameof(AutoTestUpdateApiModel.ResetLayer), "Replace");
+        Assert.AreEqual(false, operation.Value);
+        Assert.AreEqual(nameof(AutoTestUpdateApiModel.ResetLayer), operation.Path);
     }
 
     [TestMethod]
