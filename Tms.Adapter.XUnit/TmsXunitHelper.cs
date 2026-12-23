@@ -79,7 +79,8 @@ public static class TmsXunitHelper
         var testCase = testCaseMessage.TestCase;
         var nameSpace = GetNameSpace(testCase.TestMethod.TestClass.Class.Name);
         var className = GetClassName(testCase.TestMethod.TestClass.Class.Name);
-        var externalKey = testCase.DisplayName;
+        var externalKey =
+            $"{testCase.TestMethod.TestClass.Class.Name}.{testCase.TestMethod.Method.Name}";
         testResults.TestResult = new TestContainer
         {
             Id = Hash.NewId(),
