@@ -275,16 +275,38 @@ public sealed class TmsClient : ITmsClient, IDisposable
     {
         _logger.LogDebug("Uploading attachment {Name}", fileName);
 
-        var response = await _attachments.AdaptersAttachmentsPostAsync(
-            new FileParameter(
-                filename: Path.GetFileName(fileName),
-                content: content,
-                contentType: MimeTypes.GetMimeType(fileName))
-        ).ConfigureAwait(false);
+        const int maxAttempts = 3;
+        Exception? last = null;
+        for (var attempt = 1; attempt <= maxAttempts; attempt++)
+        {
+            try
+            {
+                if (content.CanSeek)
+                {
+                    content.Position = 0;
+                }
 
-        _logger.LogDebug("Upload attachment {@Attachment} is successfully", response);
+                var response = await _attachments.AdaptersAttachmentsPostAsync(
+                    new FileParameter(
+                        filename: Path.GetFileName(fileName),
+                        content: content,
+                        contentType: MimeTypes.GetMimeType(fileName))
+                ).ConfigureAwait(false);
 
-        return response.Id.ToString();
+                _logger.LogDebug("Upload attachment {@Attachment} is successfully", response);
+
+                return response.Id.ToString();
+            }
+            catch (Exception e) when (attempt < maxAttempts && IsTransientNetwork(e))
+            {
+                last = e;
+                _logger.LogWarning(e, "Transient attachment upload failure for {Name}, retry {Attempt}/{Max}",
+                    fileName, attempt, maxAttempts);
+                await Task.Delay(500 * attempt).ConfigureAwait(false);
+            }
+        }
+
+        throw last ?? new InvalidOperationException($"Upload attachment {fileName} failed");
     }
 
     public async Task CreateTestRun()
@@ -483,6 +505,26 @@ public sealed class TmsClient : ITmsClient, IDisposable
             externalId);
 
         return autotest;
+    }
+
+    private static bool IsTransientNetwork(Exception ex)
+    {
+        for (var current = ex; current != null; current = current.InnerException)
+        {
+            if (current is HttpRequestException or IOException)
+            {
+                return true;
+            }
+
+            var message = current.Message ?? string.Empty;
+            if (message.Contains("connection reset", StringComparison.OrdinalIgnoreCase)
+                || message.Contains("SSL connection could not be established", StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     public void Dispose()

@@ -97,7 +97,7 @@ jobs:
 
       - name: Validate
         run: |
-          dotnet test --configuration Debug --no-build --filter "FullyQualifiedName!~ClearProjectAutoTests&FullyQualifiedName!~EnsureCi&FullyQualifiedName!~CleanupCi&FullyQualifiedName!~DeleteCi" --logger:"console;verbosity=detailed" api-validator-dotnet
+          bash .github/scripts/validate-ci.sh
 
       - name: Create TestRun
         run: |
@@ -116,7 +116,7 @@ jobs:
 
       - name: Validate ImportRealtime=true
         run: |
-          dotnet test --configuration Debug --no-build --filter "FullyQualifiedName!~ClearProjectAutoTests&FullyQualifiedName!~EnsureCi&FullyQualifiedName!~CleanupCi&FullyQualifiedName!~DeleteCi" --logger:"console;verbosity=detailed" api-validator-dotnet
+          bash .github/scripts/validate-ci.sh
 
 
 
@@ -142,4 +142,4 @@ jobs:
       - name: Validate Again
         run: |
           # Validate the Mode 2 test run created above (not an older completed run via skip).
-          dotnet test --configuration Debug --no-build --filter "FullyQualifiedName!~ClearProjectAutoTests&FullyQualifiedName!~EnsureCi&FullyQualifiedName!~CleanupCi&FullyQualifiedName!~DeleteCi" --logger:"console;verbosity=detailed" api-validator-dotnet
+          bash .github/scripts/validate-ci.sh
