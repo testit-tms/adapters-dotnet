@@ -55,8 +55,8 @@ ss_wait() {
     grep -q "Work X completed successfully" "$log" || echo "WARNING: sync-storage stopped without Work X success marker"
   fi
   cat "$log" || true
-  if grep -q "Failed to send final test result" "$log"; then
-    echo "ERROR: sync-storage Work X failed to send final test result" >&2
+  if grep -Eq "Failed to (send final test result|search test result)" "$log"; then
+    echo "ERROR: sync-storage Work X failed to finalize test results" >&2
     exit 1
   fi
   grep -q "Work X completed successfully" "$log" || {
