@@ -204,6 +204,109 @@ public class HtmlEscapeUtilsTests
         Assert.AreSame(input, result); // Should return the same reference for efficiency
     }
 
+    [TestMethod]
+    public void EscapeHtmlTags_NUnitExpectedActual_DoesNotEscapeNumericBrackets()
+    {
+        // False positive of old <\S.*?> pattern
+        var input = "NUnit: Expected: <5> But was: <3>";
+        Assert.AreEqual(input, HtmlEscapeUtils.EscapeHtmlTags(input));
+    }
+
+    [TestMethod]
+    public void EscapeHtmlTags_ComparisonOperatorsGlued_DoesNotEscape()
+    {
+        var input = "a<=b and c>=d";
+        Assert.AreEqual(input, HtmlEscapeUtils.EscapeHtmlTags(input));
+    }
+
+    [TestMethod]
+    public void EscapeHtmlTags_NumericPseudoTag_DoesNotEscape()
+    {
+        Assert.AreEqual("Expected: <5>", HtmlEscapeUtils.EscapeHtmlTags("Expected: <5>"));
+        Assert.AreEqual("<123>", HtmlEscapeUtils.EscapeHtmlTags("<123>"));
+    }
+
+    [TestMethod]
+    public void EscapeHtmlTags_XmlProcessingInstruction_DoesNotEscape()
+    {
+        var input = "<?xml version=\"1.0\"?>";
+        Assert.AreEqual(input, HtmlEscapeUtils.EscapeHtmlTags(input));
+    }
+
+    [TestMethod]
+    public void EscapeHtmlTags_CommentAndDoctype_EscapesLikeJava()
+    {
+        Assert.AreEqual("&lt;!-- comment --&gt;", HtmlEscapeUtils.EscapeHtmlTags("<!-- comment -->"));
+        Assert.AreEqual("&lt;!DOCTYPE html&gt;", HtmlEscapeUtils.EscapeHtmlTags("<!DOCTYPE html>"));
+    }
+
+    [TestMethod]
+    public void EscapeHtmlTags_MixedMathAndHtml_EscapesAllBracketsOnceTagFound()
+    {
+        // Same contract as Java: once any HTML tag is found, all < and > are escaped
+        var input = "Expression: a < b, but also <span>text</span>";
+        var expected = "Expression: a &lt; b, but also &lt;span&gt;text&lt;/span&gt;";
+        Assert.AreEqual(expected, HtmlEscapeUtils.EscapeHtmlTags(input));
+    }
+
+    [TestMethod]
+    public void EscapeHtmlTags_SelfClosingAndClosingTags_Escapes()
+    {
+        Assert.AreEqual("Test &lt;br/&gt; here", HtmlEscapeUtils.EscapeHtmlTags("Test <br/> here"));
+        Assert.AreEqual("&lt;/div&gt;", HtmlEscapeUtils.EscapeHtmlTags("</div>"));
+    }
+
+    [TestMethod]
+    public void EscapeHtmlTags_IncompleteOrBrokenBrackets_Unchanged()
+    {
+        foreach (var input in new[] { "<", ">", "<<", ">>", "<div", "div>", "</", "< div>", "<>" })
+        {
+            Assert.AreEqual(input, HtmlEscapeUtils.EscapeHtmlTags(input), input);
+        }
+    }
+
+    [TestMethod]
+    public void EscapeHtmlTags_EmptyClosingPseudoTag_EscapesLikeJava()
+    {
+        // Java pattern: < followed by / then > → treated as a tag
+        Assert.AreEqual("&lt;/&gt;", HtmlEscapeUtils.EscapeHtmlTags("</>"));
+    }
+
+    [TestMethod]
+    public void EscapeHtmlTags_AlreadyEntityEncoded_IdempotentWithoutRawTags()
+    {
+        var input = "Already &lt;div&gt; and &lt;/div&gt;";
+        Assert.AreEqual(input, HtmlEscapeUtils.EscapeHtmlTags(input));
+    }
+
+    [TestMethod]
+    public void EscapeHtmlTags_AmpersandAlone_Unchanged()
+    {
+        var input = "Tom & Jerry &lt;already&gt;";
+        Assert.AreEqual(input, HtmlEscapeUtils.EscapeHtmlTags(input));
+    }
+
+    [TestMethod]
+    public void EscapeHtmlTags_GenericTypeNames_EscapesLikeJava()
+    {
+        // Java pattern matches List<string> as a tag — keep parity
+        Assert.AreEqual("List&lt;string&gt;", HtmlEscapeUtils.EscapeHtmlTags("List<string>"));
+    }
+
+    [TestMethod]
+    public void EscapeHtmlTags_QuotedAttributes_Escapes()
+    {
+        Assert.AreEqual(
+            "&lt;a href=\"https://x.test\"&gt;",
+            HtmlEscapeUtils.EscapeHtmlTags("<a href=\"https://x.test\">"));
+        Assert.AreEqual(
+            "&lt;a href='https://x.test'&gt;",
+            HtmlEscapeUtils.EscapeHtmlTags("<a href='https://x.test'>"));
+        Assert.AreEqual(
+            "Test &lt;object href=\"\"&gt;",
+            HtmlEscapeUtils.EscapeHtmlTags("Test <object href=\"\">"));
+    }
+
     #endregion
 
     #region EscapeHtmlInObject Tests
@@ -641,6 +744,59 @@ public class HtmlEscapeUtilsTests
         Assert.IsNull(result.NullableGuidProperty);
     }
 
+    [TestMethod]
+    public void EscapeHtmlInObjectList_ListOfStrings_EscapesEachString()
+    {
+        var list = new List<string> { "safe", "tag <b>x</b>", "a < b" };
+
+        var result = HtmlEscapeUtils.EscapeHtmlInObjectList(list);
+
+        Assert.AreEqual("safe", result[0]);
+        Assert.AreEqual("tag &lt;b&gt;x&lt;/b&gt;", result[1]);
+        Assert.AreEqual("a < b", result[2]);
+    }
+
+    [TestMethod]
+    public void EscapeHtmlInObject_WithCircularReference_DoesNotStackOverflow()
+    {
+        var parent = new CircularNode { Name = "Parent<script>" };
+        var child = new CircularNode { Name = "Child<div>", Parent = parent };
+        parent.Child = child;
+
+        var result = HtmlEscapeUtils.EscapeHtmlInObject(parent);
+
+        Assert.AreEqual("Parent&lt;script&gt;", result.Name);
+        Assert.AreEqual("Child&lt;div&gt;", result.Child.Name);
+        Assert.AreSame(result, result.Child.Parent);
+    }
+
+    [TestMethod]
+    public void EscapeHtmlInObject_WithSelfReference_DoesNotStackOverflow()
+    {
+        var node = new CircularNode { Name = "Self<span>" };
+        node.Child = node;
+
+        var result = HtmlEscapeUtils.EscapeHtmlInObject(node);
+
+        Assert.AreEqual("Self&lt;span&gt;", result.Name);
+        Assert.AreSame(result, result.Child);
+    }
+
+    [TestMethod]
+    public void EscapeHtmlInObject_MathComparisonsInProperties_Unchanged()
+    {
+        var model = new TestModel
+        {
+            Name = "timeout < 30s",
+            Description = "Expected: <5> But was: <3>"
+        };
+
+        var result = HtmlEscapeUtils.EscapeHtmlInObject(model);
+
+        Assert.AreEqual("timeout < 30s", result.Name);
+        Assert.AreEqual("Expected: <5> But was: <3>", result.Description);
+    }
+
     #endregion
 
     #region Test Models
@@ -729,6 +885,13 @@ public class HtmlEscapeUtilsTests
         public string? ExternalId { get; set; }
         public string? AutoTestExternalId { get; set; }
         public string? Name { get; set; }
+    }
+
+    public class CircularNode
+    {
+        public string? Name { get; set; }
+        public CircularNode? Parent { get; set; }
+        public CircularNode? Child { get; set; }
     }
 
     public enum TestStatus

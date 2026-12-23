@@ -1,4 +1,4 @@
-﻿using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging;
 using System.Collections.Generic;
 using System.Reflection;
 using System.Runtime.CompilerServices;
@@ -137,7 +137,7 @@ public sealed class TmsManager(ILogger<TmsManager> logger,
 
         var testRunId = new Guid(id ?? string.Empty);
         var model = Converter.ConvertResultToModel(result, settings.ConfigurationId, forceInProgressStatus);
-        Utils.HtmlEscapeUtils.EscapeHtmlInObject(model);
+        HtmlEscapeUtils.EscapeHtmlInObject(model);
 
         if (forceInProgressStatus)
         {
@@ -187,7 +187,7 @@ public sealed class TmsManager(ILogger<TmsManager> logger,
             }
 
             var update = CoreConverter.ConvertResultToUpdateModel(model);
-            Utils.HtmlEscapeUtils.EscapeHtmlInObject(update);
+            HtmlEscapeUtils.EscapeHtmlInObject(update);
             await testResultsApi.AdaptersTestResultsIdPutAsync(matchingResult.Id, update).ConfigureAwait(false);
             logger.LogDebug("Updated test result {TestResultId} with parameters: {@Parameters}", matchingResult.Id, fullModel.Parameters);
         }
