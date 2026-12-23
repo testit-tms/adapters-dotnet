@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Net.Http;
 using Microsoft.Extensions.Logging;
 using Tms.Adapter.Core.Configurator;
 using Tms.Adapter.Core.Client;
@@ -30,48 +31,80 @@ public class Writer : IWriter
             return;
         }
 
-        try
+        const int maxAttempts = 3;
+        for (var attempt = 1; attempt <= maxAttempts; attempt++)
         {
             try
             {
-                var autotest = await _client.IsAutotestExist(externalId);
-
-                if (autotest)
+                try
                 {
-                    if (result.Status != Status.Failed)
+                    var autotest = await _client.IsAutotestExist(externalId);
+
+                    if (autotest)
                     {
-                        await _client.UpdateAutotest(result, resultContainer).ConfigureAwait(false);
+                        if (result.Status != Status.Failed)
+                        {
+                            await _client.UpdateAutotest(result, resultContainer).ConfigureAwait(false);
+                        }
+                        else
+                        {
+                            await _client.UpdateAutotest(result.ExternalId!, result.Links, result.ExternalKey!, result.Layer);
+                        }
                     }
                     else
                     {
-                        await _client.UpdateAutotest(result.ExternalId!, result.Links, result.ExternalKey!, result.Layer);
+                        await _client.CreateAutotest(result, resultContainer).ConfigureAwait(false);
+                    }
+
+                    if (result.WorkItemIds.Count > 0)
+                    {
+                        await UpdateTestLinkToWorkItems(externalId, result.WorkItemIds).ConfigureAwait(false);
                     }
                 }
-                else
+                catch (Exception e) when (IsAlreadyExistsOrConflict(e))
                 {
-                    await _client.CreateAutotest(result, resultContainer).ConfigureAwait(false);
+                    // TMS 6.0 / concurrent update: do not block sendTestResults.
+                    _logger.LogWarning(e, "Autotest metadata update failed with conflict for {ID}; still submitting result",
+                        externalId);
                 }
 
-                if (result.WorkItemIds.Count > 0)
-                {
-                    await UpdateTestLinkToWorkItems(externalId, result.WorkItemIds).ConfigureAwait(false);
-                }
+                await _client.SubmitTestCaseResult(result, resultContainer).ConfigureAwait(false);
+
+                _logger.LogDebug("Autotest with ID {ID} successfully written", result.ExternalId);
+                return;
             }
-            catch (Exception e) when (IsAlreadyExistsOrConflict(e))
+            catch (Exception e) when (attempt < maxAttempts && IsTransient(e))
             {
-                // TMS 6.0 / concurrent update: do not block sendTestResults.
-                _logger.LogWarning(e, "Autotest metadata update failed with conflict for {ID}; still submitting result",
-                    externalId);
+                _logger.LogWarning(e, "Transient write failure for {ID}, retry {Attempt}/{Max}",
+                    externalId, attempt, maxAttempts);
+                await Task.Delay(500 * attempt).ConfigureAwait(false);
+            }
+            catch (Exception e)
+            {
+                _logger.LogError(e, "Can not write autotest with ID {ID}", externalId);
+                return;
+            }
+        }
+    }
+
+    private static bool IsTransient(Exception ex)
+    {
+        for (var current = ex; current != null; current = current.InnerException)
+        {
+            if (current is HttpRequestException or IOException)
+            {
+                return true;
             }
 
-            await _client.SubmitTestCaseResult(result, resultContainer).ConfigureAwait(false);
+            var message = current.Message ?? string.Empty;
+            if (message.Contains("connection reset", StringComparison.OrdinalIgnoreCase)
+                || message.Contains("SSL connection could not be established", StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+        }
 
-            _logger.LogDebug("Autotest with ID {ID} successfully written", result.ExternalId);
-        }
-        catch (Exception e)
-        {
-            _logger.LogError(e, "Can not write autotest with ID {ID}", externalId);
-        }
+        return false;
     }
 
     private static bool IsAlreadyExistsOrConflict(Exception ex)
