@@ -48,6 +48,7 @@ jobs:
       TMS_PROJECT_ID: ${{ secrets[matrix.project_id] }}
       TMS_RUNNER: TmsRunner/bin/Release/${{ matrix.dotnet_framework }}/linux-x64/TmsRunner
       TMS_TEST_RUN_NAME: ${{ matrix.project_name }} TestRun
+      TMS_EXPECTED_DIR: ${{ matrix.project_name }}
       TEST_ROOT: dotnet-examples/${{ matrix.project_name }}/${{ matrix.project_name }}
       TEST_DLL: ${{ github.workspace }}/dotnet-examples/${{ matrix.project_name }}/${{ matrix.project_name }}/bin/Release/net8.0/${{ matrix.project_name }}.dll
     steps:
