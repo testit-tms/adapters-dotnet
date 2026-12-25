@@ -2,6 +2,7 @@ using System.Net.Http;
 using System.Text;
 using TestIT.AdaptersApi.Client;
 using Tms.Adapter.Core.Configurator;
+using Tms.Adapter.Core.Logger;
 
 namespace Tms.Adapter.Core.Client;
 
@@ -37,7 +38,9 @@ public static class AdaptersApiConfiguration
         if (!settings.CertValidation)
             inner.ServerCertificateCustomValidationCallback = (_, _, _, _) => true;
 
-        return IsTraceEnabled() ? new TracingHandler(inner) : inner;
+        var retryLogger = LoggerFactory.GetLogger().CreateLogger(nameof(TmsNetworkRetryHandler));
+        HttpMessageHandler handler = new TmsNetworkRetryHandler(inner, retryLogger);
+        return IsTraceEnabled() ? new TracingHandler(handler) : handler;
     }
 
     /// <summary>
