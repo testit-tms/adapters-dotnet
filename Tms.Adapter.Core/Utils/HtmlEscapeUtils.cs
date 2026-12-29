@@ -14,18 +14,14 @@ public static class HtmlEscapeUtils
         "AutoTestExternalId"
     };
 
-    // Aligned with adapters-java HtmlEscapeUtils: real HTML tags only
-    // (<tag>, </tag>, <!--...>, <!DOCTYPE...>), not comparisons like "a < b" / NUnit "<5>".
+    // Exclude Python traceback tokens and escape only Python-matched HTML tags.
     private static readonly Regex HtmlTagPattern = new(
-        @"<[a-zA-Z!/][^<>""']*(?:""[^""]*""[^<>""']*|'[^']*'[^<>""']*)*>",
-        RegexOptions.Compiled);
-
-    private static readonly Regex LessThanPattern = new("<", RegexOptions.Compiled);
-    private static readonly Regex GreaterThanPattern = new(">", RegexOptions.Compiled);
+        @"</?(?!(?:module|lambda|listcomp|genexpr|setcomp|dictcomp|stdin|string)\b)[a-zA-Z][a-zA-Z0-9:_-]*(?:\s+[a-zA-Z_:][-a-zA-Z0-9_:.]*(?:\s*=\s*(?:""[^""]*""|'[^']*'|[^\s>]+))?)*\s*/?>",
+        RegexOptions.Compiled | RegexOptions.IgnoreCase);
 
     /// <summary>
     /// Escapes HTML tags to prevent XSS attacks.
-    /// Escapes all &lt; / &gt; only when at least one HTML tag is detected (same as Java).
+    /// Escapes matched HTML tags while preserving surrounding text.
     /// </summary>
     public static string? EscapeHtmlTags(string? text)
     {
@@ -39,8 +35,8 @@ public static class HtmlEscapeUtils
             return text;
         }
 
-        var result = LessThanPattern.Replace(text, "&lt;");
-        return GreaterThanPattern.Replace(result, "&gt;");
+        return HtmlTagPattern.Replace(text, match =>
+            match.Value.Replace("<", "&lt;").Replace(">", "&gt;"));
     }
 
     /// <summary>
