@@ -107,7 +107,7 @@ public class HtmlEscapeUtilsTests
         var result = HtmlEscapeUtils.EscapeHtmlTags(input);
 
         // Assert
-        Assert.AreEqual("Hello \\&lt;script\\&gt;alert('XSS')\\&lt;/script\\&gt; World", result);
+        Assert.AreEqual(input, result);
     }
 
     [TestMethod]
@@ -146,7 +146,7 @@ public class HtmlEscapeUtilsTests
         var result = HtmlEscapeUtils.EscapeHtmlTags(input);
         
         // Assert - only unescaped HTML tags should be escaped
-        Assert.AreEqual("Already \\&lt;escaped\\&gt; and &lt;script&gt;not escaped&lt;/script&gt;", result);
+        Assert.AreEqual("Already \\<escaped\\> and &lt;script&gt;not escaped&lt;/script&gt;", result);
     }
 
     [TestMethod]
@@ -234,19 +234,27 @@ public class HtmlEscapeUtilsTests
     }
 
     [TestMethod]
-    public void EscapeHtmlTags_CommentAndDoctype_EscapesLikeJava()
+    public void EscapeHtmlTags_CommentAndDoctype_RemainUnchanged()
     {
-        Assert.AreEqual("&lt;!-- comment --&gt;", HtmlEscapeUtils.EscapeHtmlTags("<!-- comment -->"));
-        Assert.AreEqual("&lt;!DOCTYPE html&gt;", HtmlEscapeUtils.EscapeHtmlTags("<!DOCTYPE html>"));
+        Assert.AreEqual("<!-- comment -->", HtmlEscapeUtils.EscapeHtmlTags("<!-- comment -->"));
+        Assert.AreEqual("<!DOCTYPE html>", HtmlEscapeUtils.EscapeHtmlTags("<!DOCTYPE html>"));
     }
 
     [TestMethod]
-    public void EscapeHtmlTags_MixedMathAndHtml_EscapesAllBracketsOnceTagFound()
+    public void EscapeHtmlTags_MixedMathAndHtml_EscapesOnlyMatchedTags()
     {
-        // Same contract as Java: once any HTML tag is found, all < and > are escaped
         var input = "Expression: a < b, but also <span>text</span>";
-        var expected = "Expression: a &lt; b, but also &lt;span&gt;text&lt;/span&gt;";
+        var expected = "Expression: a < b, but also &lt;span&gt;text&lt;/span&gt;";
         Assert.AreEqual(expected, HtmlEscapeUtils.EscapeHtmlTags(input));
+    }
+
+    [TestMethod]
+    public void EscapeHtmlTags_QuotedAnglesAndTracebackTokens_EscapesOnlyTags()
+    {
+        var input = "in <module>: value < 10 and <b title=\"x > y\">bold</b> and value > 1";
+        var expected = "in <module>: value < 10 and &lt;b title=\"x &gt; y\"&gt;bold&lt;/b&gt; and value > 1";
+        Assert.AreEqual(expected, HtmlEscapeUtils.EscapeHtmlTags(input));
+        Assert.AreEqual("List<string>", HtmlEscapeUtils.EscapeHtmlTags("List<string>"));
     }
 
     [TestMethod]
@@ -266,10 +274,9 @@ public class HtmlEscapeUtilsTests
     }
 
     [TestMethod]
-    public void EscapeHtmlTags_EmptyClosingPseudoTag_EscapesLikeJava()
+    public void EscapeHtmlTags_EmptyClosingPseudoTag_RemainsUnchanged()
     {
-        // Java pattern: < followed by / then > → treated as a tag
-        Assert.AreEqual("&lt;/&gt;", HtmlEscapeUtils.EscapeHtmlTags("</>"));
+        Assert.AreEqual("</>", HtmlEscapeUtils.EscapeHtmlTags("</>"));
     }
 
     [TestMethod]
@@ -287,10 +294,9 @@ public class HtmlEscapeUtilsTests
     }
 
     [TestMethod]
-    public void EscapeHtmlTags_GenericTypeNames_EscapesLikeJava()
+    public void EscapeHtmlTags_GenericTypeNames_RemainUnchanged()
     {
-        // Java pattern matches List<string> as a tag — keep parity
-        Assert.AreEqual("List&lt;string&gt;", HtmlEscapeUtils.EscapeHtmlTags("List<string>"));
+        Assert.AreEqual("List<string>", HtmlEscapeUtils.EscapeHtmlTags("List<string>"));
     }
 
     [TestMethod]
