@@ -107,7 +107,7 @@ public class HtmlEscapeUtilsTests
         var result = HtmlEscapeUtils.EscapeHtmlTags(input);
 
         // Assert
-        Assert.AreEqual("Hello \\&lt;script\\&gt;alert('XSS')\\&lt;/script\\&gt; World", result);
+        Assert.AreEqual(input, result);
     }
 
     [TestMethod]
@@ -146,7 +146,7 @@ public class HtmlEscapeUtilsTests
         var result = HtmlEscapeUtils.EscapeHtmlTags(input);
         
         // Assert - only unescaped HTML tags should be escaped
-        Assert.AreEqual("Already \\&lt;escaped\\&gt; and &lt;script&gt;not escaped&lt;/script&gt;", result);
+        Assert.AreEqual("Already \\<escaped\\> and &lt;script&gt;not escaped&lt;/script&gt;", result);
     }
 
     [TestMethod]
@@ -202,6 +202,115 @@ public class HtmlEscapeUtilsTests
         // Assert
         Assert.AreEqual(input, result);
         Assert.AreSame(input, result); // Should return the same reference for efficiency
+    }
+
+    [TestMethod]
+    public void EscapeHtmlTags_NUnitExpectedActual_DoesNotEscapeNumericBrackets()
+    {
+        // False positive of old <\S.*?> pattern
+        var input = "NUnit: Expected: <5> But was: <3>";
+        Assert.AreEqual(input, HtmlEscapeUtils.EscapeHtmlTags(input));
+    }
+
+    [TestMethod]
+    public void EscapeHtmlTags_ComparisonOperatorsGlued_DoesNotEscape()
+    {
+        var input = "a<=b and c>=d";
+        Assert.AreEqual(input, HtmlEscapeUtils.EscapeHtmlTags(input));
+    }
+
+    [TestMethod]
+    public void EscapeHtmlTags_NumericPseudoTag_DoesNotEscape()
+    {
+        Assert.AreEqual("Expected: <5>", HtmlEscapeUtils.EscapeHtmlTags("Expected: <5>"));
+        Assert.AreEqual("<123>", HtmlEscapeUtils.EscapeHtmlTags("<123>"));
+    }
+
+    [TestMethod]
+    public void EscapeHtmlTags_XmlProcessingInstruction_DoesNotEscape()
+    {
+        var input = "<?xml version=\"1.0\"?>";
+        Assert.AreEqual(input, HtmlEscapeUtils.EscapeHtmlTags(input));
+    }
+
+    [TestMethod]
+    public void EscapeHtmlTags_CommentAndDoctype_RemainUnchanged()
+    {
+        Assert.AreEqual("<!-- comment -->", HtmlEscapeUtils.EscapeHtmlTags("<!-- comment -->"));
+        Assert.AreEqual("<!DOCTYPE html>", HtmlEscapeUtils.EscapeHtmlTags("<!DOCTYPE html>"));
+    }
+
+    [TestMethod]
+    public void EscapeHtmlTags_MixedMathAndHtml_EscapesOnlyMatchedTags()
+    {
+        var input = "Expression: a < b, but also <span>text</span>";
+        var expected = "Expression: a < b, but also &lt;span&gt;text&lt;/span&gt;";
+        Assert.AreEqual(expected, HtmlEscapeUtils.EscapeHtmlTags(input));
+    }
+
+    [TestMethod]
+    public void EscapeHtmlTags_QuotedAnglesAndTracebackTokens_EscapesOnlyTags()
+    {
+        var input = "in <module>: value < 10 and <b title=\"x > y\">bold</b> and value > 1";
+        var expected = "in <module>: value < 10 and &lt;b title=\"x &gt; y\"&gt;bold&lt;/b&gt; and value > 1";
+        Assert.AreEqual(expected, HtmlEscapeUtils.EscapeHtmlTags(input));
+        Assert.AreEqual("List<string>", HtmlEscapeUtils.EscapeHtmlTags("List<string>"));
+    }
+
+    [TestMethod]
+    public void EscapeHtmlTags_SelfClosingAndClosingTags_Escapes()
+    {
+        Assert.AreEqual("Test &lt;br/&gt; here", HtmlEscapeUtils.EscapeHtmlTags("Test <br/> here"));
+        Assert.AreEqual("&lt;/div&gt;", HtmlEscapeUtils.EscapeHtmlTags("</div>"));
+    }
+
+    [TestMethod]
+    public void EscapeHtmlTags_IncompleteOrBrokenBrackets_Unchanged()
+    {
+        foreach (var input in new[] { "<", ">", "<<", ">>", "<div", "div>", "</", "< div>", "<>" })
+        {
+            Assert.AreEqual(input, HtmlEscapeUtils.EscapeHtmlTags(input), input);
+        }
+    }
+
+    [TestMethod]
+    public void EscapeHtmlTags_EmptyClosingPseudoTag_RemainsUnchanged()
+    {
+        Assert.AreEqual("</>", HtmlEscapeUtils.EscapeHtmlTags("</>"));
+    }
+
+    [TestMethod]
+    public void EscapeHtmlTags_AlreadyEntityEncoded_IdempotentWithoutRawTags()
+    {
+        var input = "Already &lt;div&gt; and &lt;/div&gt;";
+        Assert.AreEqual(input, HtmlEscapeUtils.EscapeHtmlTags(input));
+    }
+
+    [TestMethod]
+    public void EscapeHtmlTags_AmpersandAlone_Unchanged()
+    {
+        var input = "Tom & Jerry &lt;already&gt;";
+        Assert.AreEqual(input, HtmlEscapeUtils.EscapeHtmlTags(input));
+    }
+
+    [TestMethod]
+    public void EscapeHtmlTags_GenericTypeNames_RemainUnchanged()
+    {
+        Assert.AreEqual("List<string>", HtmlEscapeUtils.EscapeHtmlTags("List<string>"));
+    }
+
+    [TestMethod]
+    public void EscapeHtmlTags_QuotedAttributes_Escapes()
+    {
+        Assert.AreEqual(
+            "&lt;a href=\"https://x.test\"&gt;",
+            HtmlEscapeUtils.EscapeHtmlTags("<a href=\"https://x.test\">"));
+        Assert.AreEqual(
+            "&lt;a href='https://x.test'&gt;",
+            HtmlEscapeUtils.EscapeHtmlTags("<a href='https://x.test'>"));
+        Assert.AreEqual(
+            "Test &lt;object href=\"\"&gt;",
+            HtmlEscapeUtils.EscapeHtmlTags("Test <object href=\"\">"));
     }
 
     #endregion
