@@ -13,19 +13,14 @@ public static class HtmlEscapeUtils
         "AutoTestExternalId"
     };
 
-    // Regex pattern to detect HTML tags
-    private static readonly Regex HtmlTagPattern = new(@"<\S.*?(?:>|\/>)", RegexOptions.Compiled);
-    
-    // Regex patterns to escape only non-escaped characters
-    private static readonly Regex LessThanPattern = new(@"<", RegexOptions.Compiled);
-    private static readonly Regex GreaterThanPattern = new(@">", RegexOptions.Compiled);
+    // Exclude Python traceback tokens and escape only Python-matched HTML tags.
+    private static readonly Regex HtmlTagPattern = new(
+        @"</?(?!(?:module|lambda|listcomp|genexpr|setcomp|dictcomp|stdin|string)\b)[a-zA-Z][a-zA-Z0-9:_-]*(?:\s+[a-zA-Z_:][-a-zA-Z0-9_:.]*(?:\s*=\s*(?:""[^""]*""|'[^']*'|[^\s>]+))?)*\s*/?>",
+        RegexOptions.Compiled | RegexOptions.IgnoreCase);
 
     /// <summary>
     /// Escapes HTML tags to prevent XSS attacks.
-    /// First checks if the string contains HTML tags using regex pattern.
-    /// Only performs escaping if HTML tags are detected.
-    /// Escapes all &lt; as \\&lt; and &gt; as \\&gt; only if they are not already escaped.
-    /// Uses regex with negative lookbehind to avoid double escaping.
+    /// Escapes matched HTML tags while preserving surrounding text.
     /// </summary>
     /// <param name="text">The text to escape</param>
     /// <returns>Escaped text or original text if escaping is disabled or no HTML tags found</returns>
@@ -42,11 +37,8 @@ public static class HtmlEscapeUtils
             return text; // No HTML tags found, return original string
         }
 
-        // Use regex with negative lookbehind to escape only non-escaped characters
-        var result = LessThanPattern.Replace(text, "&lt;");
-        result = GreaterThanPattern.Replace(result, "&gt;");
-        
-        return result;
+        return HtmlTagPattern.Replace(text, match =>
+            match.Value.Replace("<", "&lt;").Replace(">", "&gt;"));
     }
 
     /// <summary>
